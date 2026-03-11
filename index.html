@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual Drawing Canvas ✨</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ─── Loading Screen ───────────────────────────────── -->
+  <div id="loader">
+    <div class="loader-inner">
+      <div class="loader-emoji">🖐</div>
+      <h2>Virtual Drawing Canvas</h2>
+      <p id="loader-msg">Initialising hand-tracking model…</p>
+      <div class="loader-track">
+        <div class="loader-fill"></div>
+      </div>
+      <p class="loader-hint">Allow camera access when prompted</p>
+    </div>
+  </div>
+
+  <!-- ─── App Shell ─────────────────────────────────────── -->
+  <div id="app" class="hidden">
+
+    <!-- Ambient background orbs -->
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+
+    <!-- Canvas layers (back → front) -->
+    <canvas id="drawing-canvas"></canvas>
+    <canvas id="overlay-canvas"></canvas>
+
+    <!-- Camera preview -->
+    <div id="cam-preview">
+      <video id="webcam" autoplay playsinline muted></video>
+      <span class="cam-badge">📷 Live</span>
+    </div>
+
+    <!-- ── Top bar ── -->
+    <header id="topbar">
+      <div class="brand">🎨 VirtualCanvas</div>
+
+      <div id="gesture-guide">
+        <span class="g-hint"><span>☝️</span> Draw</span>
+        <span class="g-sep"></span>
+        <span class="g-hint"><span>✌️</span> Erase</span>
+        <span class="g-sep"></span>
+        <span class="g-hint"><span>✋</span> Pause</span>
+      </div>
+
+      <div id="status-pill">
+        <span id="status-dot"></span>
+        <span id="status-lbl">Ready</span>
+      </div>
+    </header>
+
+    <!-- ── Bottom toolbar ── -->
+    <nav id="toolbar">
+
+      <!-- Tools -->
+      <div class="tb-group">
+        <span class="tb-label">Tool</span>
+        <div class="tb-row">
+          <button class="tool-btn active" data-tool="pen"    title="Pen [P]">✏️</button>
+          <button class="tool-btn"        data-tool="eraser" title="Eraser [E]">🧹</button>
+        </div>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <!-- Color palette -->
+      <div class="tb-group palette-group">
+        <span class="tb-label">Color</span>
+        <div id="palette"></div>
+        <!-- Custom color input -->
+        <label class="custom-color-wrap" title="Custom color">
+          <input type="color" id="custom-color" value="#8b5cf6" />
+          <span class="custom-color-icon">＋</span>
+        </label>
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <!-- Brush size -->
+      <div class="tb-group">
+        <span class="tb-label">Size&nbsp;<span id="size-val">6</span>px</span>
+        <input type="range" id="size-slider" min="2" max="50" value="6" />
+      </div>
+
+      <div class="tb-sep"></div>
+
+      <!-- Actions -->
+      <div class="tb-group">
+        <span class="tb-label">Actions</span>
+        <div class="tb-row">
+          <button class="action-btn"       id="undo-btn"  title="Undo [Ctrl+Z]">↩</button>
+          <button class="action-btn clear" id="clear-btn" title="Clear canvas">🗑</button>
+          <button class="action-btn save"  id="save-btn"  title="Save [Ctrl+S]">💾</button>
+        </div>
+      </div>
+
+    </nav>
+
+    <!-- Mouse fallback notice -->
+    <div id="mouse-banner" class="hidden">
+      <span>✍️ Mouse mode active</span>
+      <button id="cam-retry-btn">Retry Camera</button>
+    </div>
+
+  </div><!-- #app -->
+
+  <!-- MediaPipe (legacy, CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <!-- App modules -->
+  <script src="js/canvas.js"></script>
+  <script src="js/handTracker.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

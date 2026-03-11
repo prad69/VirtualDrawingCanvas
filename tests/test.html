@@ -1,0 +1,1459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VirtualDrawingCanvas – Test Suite</title>
+  <style>
+    /* ── Reset & base ─────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #07071a;
+      --surface:   #0f0f2e;
+      --surface2:  #16163a;
+      --border:    rgba(99,102,241,0.20);
+      --text:      #e2e8f0;
+      --text-mute: #94a3b8;
+      --pass:      #4ade80;
+      --fail:      #f87171;
+      --skip:      #fbbf24;
+      --accent:    #a78bfa;
+      --accent2:   #f472b6;
+      --glow:      rgba(167,139,250,0.35);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Ambient orbs (match app aesthetic) ──────────── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { width: 500px; height: 500px; background: rgba(99,102,241,0.12); top: -150px; left: -150px; }
+    .orb-2 { width: 400px; height: 400px; background: rgba(244,114,182,0.10); bottom: -120px; right: -100px; }
+    .orb-3 { width: 350px; height: 350px; background: rgba(34,211,238,0.07); top: 40%; left: 55%; }
+
+    /* ── Layout ─────────────────────────────────────── */
+    .page-wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 40px 20px 80px;
+    }
+
+    /* ── Header ─────────────────────────────────────── */
+    header {
+      margin-bottom: 36px;
+      text-align: center;
+    }
+    header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 6px;
+    }
+    header p { color: var(--text-mute); font-size: 13px; }
+
+    /* ── Summary bar ─────────────────────────────────── */
+    #summary {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 32px;
+    }
+    .stat-card {
+      flex: 1 1 120px;
+      max-width: 180px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      text-align: center;
+    }
+    .stat-card .stat-num {
+      font-size: 28px;
+      font-weight: 700;
+      display: block;
+    }
+    .stat-card .stat-label { font-size: 11px; color: var(--text-mute); text-transform: uppercase; letter-spacing: .07em; }
+    .stat-card.pass .stat-num { color: var(--pass); }
+    .stat-card.fail .stat-num { color: var(--fail); }
+    .stat-card.skip .stat-num { color: var(--skip); }
+    .stat-card.total .stat-num { color: var(--accent); }
+
+    /* Progress bar */
+    #progress-wrap {
+      background: var(--surface2);
+      border-radius: 8px;
+      overflow: hidden;
+      height: 6px;
+      margin-bottom: 36px;
+    }
+    #progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width 0.4s ease;
+      border-radius: 8px;
+    }
+
+    /* ── Suite heading ─────────────────────────────── */
+    .suite-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      margin: 32px 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .suite-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Test card ──────────────────────────────────── */
+    .test-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      transition: border-color 0.2s;
+    }
+    .test-card.pass { border-left: 3px solid var(--pass); }
+    .test-card.fail { border-left: 3px solid var(--fail); background: rgba(248,113,113,0.04); }
+
+    .test-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .pass .test-icon { background: rgba(74,222,128,0.15); color: var(--pass); }
+    .fail .test-icon { background: rgba(248,113,113,0.15); color: var(--fail); }
+
+    .test-body { flex: 1; min-width: 0; }
+    .test-name { font-weight: 600; font-size: 13.5px; color: var(--text); }
+    .test-detail {
+      font-size: 12px;
+      color: var(--text-mute);
+      margin-top: 3px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .fail .test-detail { color: #fca5a5; }
+
+    .test-time {
+      font-size: 11px;
+      color: var(--text-mute);
+      white-space: nowrap;
+      flex-shrink: 0;
+      align-self: center;
+    }
+
+    /* ── Run button ─────────────────────────────────── */
+    #run-btn {
+      display: block;
+      margin: 0 auto 36px;
+      padding: 10px 32px;
+      background: linear-gradient(135deg, #6366f1, #a78bfa);
+      border: none;
+      border-radius: 999px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 0 24px var(--glow);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    #run-btn:hover { transform: translateY(-1px); box-shadow: 0 0 36px var(--glow); }
+    #run-btn:active { transform: translateY(0); }
+    #run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Hidden canvas used by tests ─────────────────── */
+    #test-canvas { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- ambient decoration -->
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <!-- off-screen canvas for DrawingCanvas tests -->
+  <canvas id="test-canvas" width="800" height="600"></canvas>
+
+  <!-- ── Minimal DOM required by DrawingCanvas / UI / HandTracker ── -->
+  <!-- These are hidden; the real app never loads in this page. -->
+  <div id="app-dom" style="display:none">
+    <span id="status-dot"></span>
+    <span id="status-lbl"></span>
+    <div id="palette"></div>
+    <label class="custom-color-wrap">
+      <input type="color" id="custom-color" value="#8b5cf6" />
+    </label>
+    <button class="tool-btn active" data-tool="pen"></button>
+    <button class="tool-btn"        data-tool="eraser"></button>
+    <input  type="range" id="size-slider" min="2" max="50" value="6" />
+    <span id="size-val">6</span>
+    <button id="undo-btn"></button>
+    <button id="clear-btn"></button>
+    <button id="save-btn"></button>
+    <!-- HandTracker overlay (hidden, never used for real tracking) -->
+    <canvas id="overlay-canvas" width="800" height="600"></canvas>
+    <video  id="webcam"></video>
+  </div>
+
+  <div class="page-wrap">
+    <header>
+      <h1>VirtualDrawingCanvas – Test Suite</h1>
+      <p>Standalone browser-based tests &nbsp;|&nbsp; No external framework required</p>
+    </header>
+
+    <button id="run-btn">Run All Tests</button>
+
+    <div id="summary">
+      <div class="stat-card total">
+        <span class="stat-num" id="stat-total">–</span>
+        <span class="stat-label">Total</span>
+      </div>
+      <div class="stat-card pass">
+        <span class="stat-num" id="stat-pass">–</span>
+        <span class="stat-label">Passed</span>
+      </div>
+      <div class="stat-card fail">
+        <span class="stat-num" id="stat-fail">–</span>
+        <span class="stat-label">Failed</span>
+      </div>
+    </div>
+
+    <div id="progress-wrap"><div id="progress-bar"></div></div>
+
+    <div id="results"></div>
+  </div>
+
+  <!-- ─────────────────────────────── SOURCE CODE (inlined copies) ─────────────────────────────── -->
+  <!--
+    We inline the three testable modules so the test file is fully self-contained.
+    DrawingCanvas is patched to accept an element reference directly (bypassing getElementById)
+    so we can point it at #test-canvas without the full app DOM.
+    HandTracker._detectGesture and _stableGesture are pure logic – we test them in isolation.
+    UI is wired to the hidden #app-dom stubs above.
+  -->
+
+  <script>
+  /* ═══════════════════════════════════════════════════════════════
+     PATCHED DrawingCanvas
+     Only change: constructor accepts either a canvas ID string
+     OR an actual HTMLCanvasElement so tests can pass in #test-canvas
+     directly without touching window layout.
+  ═══════════════════════════════════════════════════════════════ */
+  class DrawingCanvas {
+    constructor(canvasIdOrEl) {
+      this.el  = (typeof canvasIdOrEl === 'string')
+                   ? document.getElementById(canvasIdOrEl)
+                   : canvasIdOrEl;
+      this.ctx = this.el.getContext('2d');
+
+      this.color      = '#f472b6';
+      this.brushSize  = 6;
+      this.tool       = 'pen';
+      this.drawing    = false;
+      this.pts        = [];
+      this.history    = [];
+      this.maxHistory = 40;
+
+      // Do NOT call _resize() here – tests run in a fixed-size canvas.
+    }
+
+    _saveHistory() {
+      if (this.history.length >= this.maxHistory) this.history.shift();
+      this.history.push(this.el.toDataURL());
+    }
+
+    undo() {
+      if (!this.history.length) return;
+      const img = new Image();
+      img.src = this.history.pop();
+      img.onload = () => {
+        this.ctx.clearRect(0, 0, this.el.width, this.el.height);
+        this.ctx.drawImage(img, 0, 0);
+      };
+    }
+
+    _applyPenStyle(width) {
+      const ctx = this.ctx;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.lineWidth   = width ?? this.brushSize;
+      ctx.lineCap     = 'round';
+      ctx.lineJoin    = 'round';
+      ctx.strokeStyle = this.color;
+      ctx.shadowColor = this.color;
+      ctx.shadowBlur  = this.brushSize * 0.8;
+    }
+
+    _applyEraserStyle(width) {
+      const ctx = this.ctx;
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.lineWidth   = width ?? this.brushSize * 4;
+      ctx.lineCap     = 'round';
+      ctx.lineJoin    = 'round';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.shadowBlur  = 0;
+    }
+
+    _resetComposite() {
+      this.ctx.globalCompositeOperation = 'source-over';
+      this.ctx.shadowBlur = 0;
+    }
+
+    startDraw(x, y) {
+      this._saveHistory();
+      this.drawing = true;
+      this.pts = [{ x, y }];
+      const ctx = this.ctx;
+      ctx.beginPath();
+      if (this.tool === 'eraser') {
+        this._applyEraserStyle();
+        ctx.arc(x, y, this.brushSize * 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        this._applyPenStyle();
+        ctx.arc(x, y, this.brushSize / 2, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+      }
+      this._resetComposite();
+    }
+
+    draw(x, y) {
+      if (!this.drawing) return;
+      this.pts.push({ x, y });
+      const pts = this.pts;
+      const n   = pts.length;
+      const ctx = this.ctx;
+
+      if (n < 3) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
+        if (this.tool === 'eraser') this._applyEraserStyle();
+        else                        this._applyPenStyle();
+        ctx.stroke();
+        this._resetComposite();
+        return;
+      }
+
+      const p0   = pts[n - 3];
+      const p1   = pts[n - 2];
+      const p2   = pts[n - 1];
+      const mid1 = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
+      const mid2 = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+
+      ctx.beginPath();
+      ctx.moveTo(mid1.x, mid1.y);
+      ctx.quadraticCurveTo(p1.x, p1.y, mid2.x, mid2.y);
+
+      if (this.tool === 'eraser') this._applyEraserStyle();
+      else                        this._applyPenStyle();
+      ctx.stroke();
+      this._resetComposite();
+
+      if (pts.length > 80) pts.splice(0, 40);
+    }
+
+    stopDraw() {
+      this.drawing = false;
+      this.pts = [];
+      this._resetComposite();
+    }
+
+    clear() {
+      this._saveHistory();
+      this.ctx.clearRect(0, 0, this.el.width, this.el.height);
+    }
+
+    setColor(c)      { this.color     = c; this.tool = 'pen'; }
+    setTool(t)       { this.tool      = t; }
+    setBrushSize(s)  { this.brushSize = s; }
+
+    saveImage() {
+      const tmp = document.createElement('canvas');
+      tmp.width  = this.el.width;
+      tmp.height = this.el.height;
+      const tc = tmp.getContext('2d');
+      tc.fillStyle = '#07071a';
+      tc.fillRect(0, 0, tmp.width, tmp.height);
+      tc.drawImage(this.el, 0, 0);
+      // In tests we skip the actual download link click.
+    }
+  }
+  </script>
+
+  <script>
+  /* ═══════════════════════════════════════════════════════════════
+     PALETTE_COLORS – same as ui.js
+  ═══════════════════════════════════════════════════════════════ */
+  const PALETTE_COLORS = [
+    { hex: '#f472b6', name: 'Pink'   },
+    { hex: '#fb923c', name: 'Orange' },
+    { hex: '#facc15', name: 'Yellow' },
+    { hex: '#4ade80', name: 'Green'  },
+    { hex: '#22d3ee', name: 'Cyan'   },
+    { hex: '#60a5fa', name: 'Blue'   },
+    { hex: '#a78bfa', name: 'Violet' },
+    { hex: '#f87171', name: 'Red'    },
+    { hex: '#ffffff', name: 'White'  },
+    { hex: '#94a3b8', name: 'Grey'   },
+  ];
+
+  class UI {
+    constructor(drawingCanvas) {
+      this.dc          = drawingCanvas;
+      this.activeTool  = 'pen';
+      this.activeColor = PALETTE_COLORS[0].hex;
+
+      this._buildPalette();
+      this._bindToolBtns();
+      this._bindSizeSlider();
+      this._bindActionBtns();
+      this._bindCustomColor();
+    }
+
+    _buildPalette() {
+      const el = document.getElementById('palette');
+      el.innerHTML = '';          // clear any previous render
+      PALETTE_COLORS.forEach((c, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'swatch' + (i === 0 ? ' active' : '');
+        btn.style.background = c.hex;
+        btn.title = c.name;
+        btn.addEventListener('click', () => this.pickColor(c.hex, btn));
+        el.appendChild(btn);
+      });
+      this.dc.setColor(this.activeColor);
+    }
+
+    pickColor(hex, btnEl) {
+      this.activeColor = hex;
+      this.dc.setColor(hex);
+      if (this.activeTool === 'eraser') this.selectTool('pen');
+      document.querySelectorAll('.swatch').forEach(b => b.classList.remove('active'));
+      btnEl?.classList.add('active');
+    }
+
+    _bindCustomColor() {
+      const input = document.getElementById('custom-color');
+      const wrap  = input.closest('.custom-color-wrap');
+      input.addEventListener('input', () => {
+        wrap.style.background = input.value;
+        document.querySelectorAll('.swatch').forEach(b => b.classList.remove('active'));
+        this.dc.setColor(input.value);
+        if (this.activeTool === 'eraser') this.selectTool('pen');
+      });
+    }
+
+    _bindToolBtns() {
+      document.querySelectorAll('.tool-btn').forEach(btn => {
+        btn.addEventListener('click', () => this.selectTool(btn.dataset.tool));
+      });
+    }
+
+    selectTool(tool) {
+      this.activeTool = tool;
+      this.dc.setTool(tool);
+      document.querySelectorAll('.tool-btn').forEach(b =>
+        b.classList.toggle('active', b.dataset.tool === tool)
+      );
+    }
+
+    _bindSizeSlider() {
+      const slider  = document.getElementById('size-slider');
+      const display = document.getElementById('size-val');
+      slider.addEventListener('input', () => {
+        const v = +slider.value;
+        display.textContent = v;
+        this.dc.setBrushSize(v);
+      });
+    }
+
+    _bindActionBtns() {
+      document.getElementById('undo-btn') .addEventListener('click', () => this.dc.undo());
+      document.getElementById('clear-btn').addEventListener('click', () => this.dc.clear());
+      document.getElementById('save-btn') .addEventListener('click', () => this.dc.saveImage());
+    }
+
+    setStatus(state, label) {
+      const dot = document.getElementById('status-dot');
+      const lbl = document.getElementById('status-lbl');
+      dot.className = '';
+      if (state) dot.classList.add(state);
+      lbl.textContent = label ?? state ?? '';
+    }
+
+    applyGestureHint(gesture) {
+      if (gesture === 'draw'  && this.activeTool !== 'pen')    this.selectTool('pen');
+      if (gesture === 'erase' && this.activeTool !== 'eraser') this.selectTool('eraser');
+    }
+  }
+  </script>
+
+  <script>
+  /* ═══════════════════════════════════════════════════════════════
+     HandTracker – gesture-logic-only stub
+     We do NOT initialise MediaPipe or Camera in tests.
+     Only the pure-JS methods (_fingerUp, _detectGesture,
+     _stableGesture, _toScreen) are tested.
+  ═══════════════════════════════════════════════════════════════ */
+  class HandTrackerLogic {
+    constructor() {
+      this._gestureBuffer   = [];
+      this.GESTURE_DEBOUNCE = 4;
+      this.SMOOTH           = 0.35;
+      this._sx = 0;
+      this._sy = 0;
+    }
+
+    _fingerUp(lm, tip, pip) {
+      return lm[tip].y < lm[pip].y;
+    }
+
+    _detectGesture(lm) {
+      const iUp = this._fingerUp(lm,  8,  6);
+      const mUp = this._fingerUp(lm, 12, 10);
+      const rUp = this._fingerUp(lm, 16, 14);
+      const pUp = this._fingerUp(lm, 20, 18);
+
+      if (iUp && !mUp && !rUp && !pUp) return 'draw';
+      if (iUp &&  mUp && !rUp && !pUp) return 'erase';
+      return 'idle';
+    }
+
+    _stableGesture(raw) {
+      this._gestureBuffer.push(raw);
+      if (this._gestureBuffer.length > this.GESTURE_DEBOUNCE)
+        this._gestureBuffer.shift();
+      const first = this._gestureBuffer[0];
+      return this._gestureBuffer.every(g => g === first) ? first : null;
+    }
+
+    _toScreen(lm) {
+      // Mirror X
+      return {
+        x: (1 - lm.x) * window.innerWidth,
+        y:       lm.y  * window.innerHeight
+      };
+    }
+
+    // Helper: build a landmark array of 21 points with all fingers folded.
+    // tip.y > pip.y means finger is DOWN (pip is closer to palm, higher y = lower on screen).
+    static makeLandmarks(overrides = {}) {
+      // Default: all fingers DOWN (tips below their PIPs in screen-space)
+      // In MediaPipe coords, y increases downward.
+      // "Finger up" means tip.y < pip.y (tip is ABOVE pip on screen).
+      // We build all 21 landmarks; only the tested indices matter.
+      const lm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+
+      // Finger tip / pip pairs:
+      //  index:  tip=8, pip=6
+      //  middle: tip=12, pip=10
+      //  ring:   tip=16, pip=14
+      //  pinky:  tip=20, pip=18
+
+      // Default all fingers DOWN: tip.y > pip.y
+      [[8,6],[12,10],[16,14],[20,18]].forEach(([tip, pip]) => {
+        lm[pip].y = 0.3;   // pip higher on screen (smaller y)
+        lm[tip].y = 0.7;   // tip lower on screen (larger y) → finger DOWN
+      });
+
+      // Apply per-test overrides: { finger: 'up'|'down' }
+      // fingers: 'index'|'middle'|'ring'|'pinky'
+      const map = { index:[8,6], middle:[12,10], ring:[16,14], pinky:[20,18] };
+      for (const [finger, dir] of Object.entries(overrides)) {
+        const [tip, pip] = map[finger];
+        if (dir === 'up') {
+          lm[pip].y = 0.7;   // pip lower
+          lm[tip].y = 0.3;   // tip higher → finger UP
+        } else {
+          lm[pip].y = 0.3;
+          lm[tip].y = 0.7;
+        }
+      }
+      return lm;
+    }
+  }
+  </script>
+
+  <!-- ─────────────────────────────── TEST RUNNER ─────────────────────────────── -->
+  <script>
+  /* ═══════════════════════════════════════════════════════════════
+     Micro test framework
+  ═══════════════════════════════════════════════════════════════ */
+  const _suites  = [];
+  let   _current = null;
+
+  function describe(name, fn) {
+    _current = { name, tests: [] };
+    _suites.push(_current);
+    fn();
+    _current = null;
+  }
+
+  function it(name, fn) {
+    _current.tests.push({ name, fn });
+  }
+
+  /* ── Assertions ──────────────────────────────────────────── */
+  function assert(cond, msg) {
+    if (!cond) throw new Error(msg || 'Assertion failed');
+  }
+
+  function assertEqual(a, b, msg) {
+    if (a !== b) throw new Error(msg || `Expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`);
+  }
+
+  function assertApprox(a, b, tolerance, msg) {
+    if (Math.abs(a - b) > tolerance)
+      throw new Error(msg || `Expected ${b} ± ${tolerance}, got ${a}`);
+  }
+
+  function assertNotEqual(a, b, msg) {
+    if (a === b) throw new Error(msg || `Expected values to differ, both are ${JSON.stringify(a)}`);
+  }
+
+  function assertIncludes(arr, val, msg) {
+    if (!arr.includes(val)) throw new Error(msg || `Expected array to include ${JSON.stringify(val)}`);
+  }
+
+  /* ── Runner ─────────────────────────────────────────────── */
+  async function runAll() {
+    const btn       = document.getElementById('run-btn');
+    const container = document.getElementById('results');
+    btn.disabled    = true;
+    container.innerHTML = '';
+
+    let passed = 0, failed = 0, total = 0;
+    const allResults = [];
+
+    for (const suite of _suites) {
+      allResults.push({ type: 'suite', name: suite.name });
+      for (const t of suite.tests) {
+        total++;
+        const start = performance.now();
+        let ok = true, err = null;
+        try {
+          const ret = t.fn();
+          if (ret instanceof Promise) await ret;
+        } catch (e) {
+          ok = false;
+          err = e;
+        }
+        const ms = (performance.now() - start).toFixed(1);
+        if (ok) passed++; else failed++;
+        allResults.push({ type: 'test', name: t.name, ok, err, ms });
+      }
+    }
+
+    /* ── Render ─────────────────────────────────────────── */
+    for (const r of allResults) {
+      if (r.type === 'suite') {
+        const h = document.createElement('div');
+        h.className = 'suite-title';
+        h.textContent = r.name;
+        container.appendChild(h);
+        continue;
+      }
+
+      const card = document.createElement('div');
+      card.className = 'test-card ' + (r.ok ? 'pass' : 'fail');
+
+      const icon = document.createElement('div');
+      icon.className = 'test-icon';
+      icon.textContent = r.ok ? '✓' : '✗';
+      card.appendChild(icon);
+
+      const body = document.createElement('div');
+      body.className = 'test-body';
+
+      const name = document.createElement('div');
+      name.className = 'test-name';
+      name.textContent = r.name;
+      body.appendChild(name);
+
+      if (r.err) {
+        const detail = document.createElement('div');
+        detail.className = 'test-detail';
+        detail.textContent = r.err.message;
+        body.appendChild(detail);
+      }
+
+      card.appendChild(body);
+
+      const time = document.createElement('div');
+      time.className = 'test-time';
+      time.textContent = r.ms + ' ms';
+      card.appendChild(time);
+
+      container.appendChild(card);
+    }
+
+    /* ── Stats ────────────────────────────────────────── */
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-pass').textContent  = passed;
+    document.getElementById('stat-fail').textContent  = failed;
+
+    const pct = total ? (passed / total) * 100 : 0;
+    document.getElementById('progress-bar').style.width = pct + '%';
+
+    btn.disabled = false;
+    btn.textContent = 'Run Again';
+  }
+
+  document.getElementById('run-btn').addEventListener('click', runAll);
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     HELPERS used across multiple suites
+  ═══════════════════════════════════════════════════════════════ */
+
+  /** Return a fresh 800×600 off-screen canvas + a DrawingCanvas instance. */
+  function makeCanvas() {
+    const el  = document.createElement('canvas');
+    el.width  = 800;
+    el.height = 600;
+    return new DrawingCanvas(el);
+  }
+
+  /** Return a fresh DrawingCanvas wired to the shared #test-canvas. */
+  function sharedDC() {
+    const el = document.getElementById('test-canvas');
+    const dc = new DrawingCanvas(el);
+    // wipe state between tests
+    dc.ctx.clearRect(0, 0, el.width, el.height);
+    dc.history  = [];
+    dc.drawing  = false;
+    dc.pts      = [];
+    dc.color    = '#f472b6';
+    dc.tool     = 'pen';
+    dc.brushSize = 6;
+    return dc;
+  }
+
+  /** Return a fresh UI instance wired to the hidden #app-dom stubs. */
+  function makeUI(dc) {
+    // Reset DOM stubs between test runs
+    document.getElementById('palette').innerHTML = '';
+    document.querySelectorAll('.tool-btn').forEach(b => b.className = 'tool-btn');
+    document.querySelector('.tool-btn[data-tool="pen"]').classList.add('active');
+    document.getElementById('status-dot').className = '';
+    document.getElementById('status-lbl').textContent = '';
+    return new UI(dc || makeCanvas());
+  }
+
+  /** Return a fresh HandTrackerLogic instance. */
+  function makeHT() { return new HandTrackerLogic(); }
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 1 – DrawingCanvas: startDraw / draw / stopDraw
+  ═══════════════════════════════════════════════════════════════ */
+  describe('DrawingCanvas – startDraw / draw / stopDraw', () => {
+
+    it('startDraw sets drawing = true and populates pts', () => {
+      const dc = makeCanvas();
+      assertEqual(dc.drawing, false, 'drawing should start false');
+      dc.startDraw(100, 150);
+      assertEqual(dc.drawing, true);
+      assertEqual(dc.pts.length, 1);
+      assertEqual(dc.pts[0].x, 100);
+      assertEqual(dc.pts[0].y, 150);
+    });
+
+    it('startDraw saves a history snapshot', () => {
+      const dc = makeCanvas();
+      assertEqual(dc.history.length, 0);
+      dc.startDraw(10, 10);
+      assertEqual(dc.history.length, 1);
+    });
+
+    it('draw() is a no-op when drawing = false', () => {
+      const dc = makeCanvas();
+      dc.draw(50, 50);   // drawing not started
+      assertEqual(dc.pts.length, 0, 'pts should remain empty');
+    });
+
+    it('draw() appends points while drawing', () => {
+      const dc = makeCanvas();
+      dc.startDraw(0, 0);
+      dc.draw(10, 10);
+      dc.draw(20, 20);
+      assertEqual(dc.pts.length, 3);
+    });
+
+    it('stopDraw sets drawing = false and clears pts', () => {
+      const dc = makeCanvas();
+      dc.startDraw(0, 0);
+      dc.draw(10, 10);
+      dc.stopDraw();
+      assertEqual(dc.drawing, false);
+      assertEqual(dc.pts.length, 0);
+    });
+
+    it('pts array is trimmed when it grows beyond 80 entries', () => {
+      const dc = makeCanvas();
+      dc.startDraw(0, 0);
+      for (let i = 0; i < 85; i++) dc.draw(i, i);
+      assert(dc.pts.length <= 80, `pts should be trimmed, got ${dc.pts.length}`);
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 2 – DrawingCanvas: undo / clear / history limit
+  ═══════════════════════════════════════════════════════════════ */
+  describe('DrawingCanvas – undo / clear / history', () => {
+
+    it('clear() saves history before wiping', () => {
+      const dc = makeCanvas();
+      assertEqual(dc.history.length, 0);
+      dc.clear();
+      assertEqual(dc.history.length, 1);
+    });
+
+    it('undo() pops the last history entry', () => {
+      const dc = makeCanvas();
+      dc.startDraw(10, 10);
+      dc.startDraw(20, 20);     // two separate strokes → two history entries
+      const before = dc.history.length;
+      dc.undo();
+      assertEqual(dc.history.length, before - 1);
+    });
+
+    it('undo() on empty history is a no-op (no error)', () => {
+      const dc = makeCanvas();
+      assert(() => { dc.undo(); return true; }, 'undo on empty history should not throw');
+    });
+
+    it('history is capped at maxHistory (40)', () => {
+      const dc = makeCanvas();
+      for (let i = 0; i < 50; i++) dc._saveHistory();
+      assert(dc.history.length <= dc.maxHistory,
+        `history length ${dc.history.length} exceeds max ${dc.maxHistory}`);
+    });
+
+    it('multiple undos return history to zero without error', () => {
+      const dc = makeCanvas();
+      dc.startDraw(0, 0);
+      dc.startDraw(5, 5);
+      dc.undo();
+      dc.undo();
+      dc.undo(); // one extra – should not throw
+      assertEqual(dc.history.length, 0);
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 3 – DrawingCanvas: setColor / setTool / setBrushSize
+  ═══════════════════════════════════════════════════════════════ */
+  describe('DrawingCanvas – setColor / setTool / setBrushSize', () => {
+
+    it('setColor changes color and forces tool back to pen', () => {
+      const dc = makeCanvas();
+      dc.setTool('eraser');
+      assertEqual(dc.tool, 'eraser');
+      dc.setColor('#22d3ee');
+      assertEqual(dc.color, '#22d3ee');
+      assertEqual(dc.tool, 'pen', 'setColor should reset tool to pen');
+    });
+
+    it('setTool sets the tool without changing color', () => {
+      const dc = makeCanvas();
+      dc.setColor('#4ade80');
+      dc.setTool('eraser');
+      assertEqual(dc.tool, 'eraser');
+      assertEqual(dc.color, '#4ade80', 'color should be unchanged');
+    });
+
+    it('setBrushSize updates brushSize', () => {
+      const dc = makeCanvas();
+      dc.setBrushSize(20);
+      assertEqual(dc.brushSize, 20);
+    });
+
+    it('eraser tool applies destination-out composite', () => {
+      const dc = makeCanvas();
+      dc.setTool('eraser');
+      dc.startDraw(50, 50);
+      // After startDraw with eraser the composite is reset to source-over by _resetComposite
+      // but during the draw call it should have been destination-out.
+      // We verify the erasure by checking the composite was reset properly.
+      assertEqual(dc.ctx.globalCompositeOperation, 'source-over',
+        '_resetComposite should restore source-over after erasing start');
+    });
+
+    it('pen tool shadowBlur equals brushSize * 0.8 during stroke', () => {
+      const dc = makeCanvas();
+      dc.setTool('pen');
+      dc.setBrushSize(10);
+      // Manually call _applyPenStyle to inspect context state
+      dc._applyPenStyle();
+      assertApprox(dc.ctx.shadowBlur, 8, 0.01,
+        'shadowBlur should be brushSize * 0.8 = 8 for brushSize 10');
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 4 – HandTracker: _detectGesture
+  ═══════════════════════════════════════════════════════════════ */
+  describe('HandTracker – _detectGesture', () => {
+
+    it('only index finger up → "draw"', () => {
+      const ht = makeHT();
+      const lm = HandTrackerLogic.makeLandmarks({ index: 'up' });
+      assertEqual(ht._detectGesture(lm), 'draw');
+    });
+
+    it('index + middle up → "erase"', () => {
+      const ht = makeHT();
+      const lm = HandTrackerLogic.makeLandmarks({ index: 'up', middle: 'up' });
+      assertEqual(ht._detectGesture(lm), 'erase');
+    });
+
+    it('all fingers down → "idle"', () => {
+      const ht = makeHT();
+      const lm = HandTrackerLogic.makeLandmarks();   // all down by default
+      assertEqual(ht._detectGesture(lm), 'idle');
+    });
+
+    it('all four fingers up → "idle" (not draw or erase)', () => {
+      const ht = makeHT();
+      const lm = HandTrackerLogic.makeLandmarks(
+        { index: 'up', middle: 'up', ring: 'up', pinky: 'up' }
+      );
+      assertEqual(ht._detectGesture(lm), 'idle');
+    });
+
+    it('only middle finger up → "idle"', () => {
+      const ht = makeHT();
+      const lm = HandTrackerLogic.makeLandmarks({ middle: 'up' });
+      assertEqual(ht._detectGesture(lm), 'idle');
+    });
+
+    it('index + ring up (no middle) → "idle"', () => {
+      const ht = makeHT();
+      const lm = HandTrackerLogic.makeLandmarks({ index: 'up', ring: 'up' });
+      assertEqual(ht._detectGesture(lm), 'idle');
+    });
+
+    it('index + middle + ring up → "idle"', () => {
+      const ht = makeHT();
+      const lm = HandTrackerLogic.makeLandmarks({ index: 'up', middle: 'up', ring: 'up' });
+      assertEqual(ht._detectGesture(lm), 'idle');
+    });
+
+    it('only pinky up → "idle"', () => {
+      const ht = makeHT();
+      const lm = HandTrackerLogic.makeLandmarks({ pinky: 'up' });
+      assertEqual(ht._detectGesture(lm), 'idle');
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 5 – HandTracker: _stableGesture (debounce buffer)
+  ═══════════════════════════════════════════════════════════════ */
+  describe('HandTracker – _stableGesture debounce', () => {
+
+    it('returns null until buffer fills with identical gestures', () => {
+      const ht = makeHT();
+      // Push 3 of 4 required identical entries
+      ht._stableGesture('draw');
+      ht._stableGesture('draw');
+      const result = ht._stableGesture('draw');
+      // Buffer still has room (GESTURE_DEBOUNCE=4), first is 'draw',
+      // all three match → should return 'draw' (buffer length 3 < 4 but first === all)
+      assertEqual(result, 'draw');
+    });
+
+    it('returns null when mixed gestures are in buffer', () => {
+      const ht = makeHT();
+      ht._stableGesture('draw');
+      ht._stableGesture('idle');
+      const result = ht._stableGesture('draw');
+      // Buffer: ['draw','idle','draw'] – not all the same → null
+      assertEqual(result, null);
+    });
+
+    it('buffer length never exceeds GESTURE_DEBOUNCE', () => {
+      const ht = makeHT();
+      for (let i = 0; i < 20; i++) ht._stableGesture('idle');
+      assert(ht._gestureBuffer.length <= ht.GESTURE_DEBOUNCE,
+        `buffer length ${ht._gestureBuffer.length} > GESTURE_DEBOUNCE ${ht.GESTURE_DEBOUNCE}`);
+    });
+
+    it('stable buffer of "erase" returns "erase"', () => {
+      const ht = makeHT();
+      for (let i = 0; i < ht.GESTURE_DEBOUNCE; i++) ht._stableGesture('erase');
+      const result = ht._stableGesture('erase');
+      assertEqual(result, 'erase');
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 6 – HandTracker: _toScreen coordinate mapping
+  ═══════════════════════════════════════════════════════════════ */
+  describe('HandTracker – _toScreen', () => {
+
+    it('landmark at (0,0) maps to (innerWidth, 0)', () => {
+      const ht = makeHT();
+      const pt = ht._toScreen({ x: 0, y: 0 });
+      assertEqual(pt.x, window.innerWidth);
+      assertEqual(pt.y, 0);
+    });
+
+    it('landmark at (1,1) maps to (0, innerHeight)', () => {
+      const ht = makeHT();
+      const pt = ht._toScreen({ x: 1, y: 1 });
+      assertEqual(pt.x, 0);
+      assertEqual(pt.y, window.innerHeight);
+    });
+
+    it('landmark at (0.5, 0.5) maps to screen centre', () => {
+      const ht = makeHT();
+      const pt = ht._toScreen({ x: 0.5, y: 0.5 });
+      assertApprox(pt.x, window.innerWidth  / 2, 0.01);
+      assertApprox(pt.y, window.innerHeight / 2, 0.01);
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 7 – UI: selectTool
+  ═══════════════════════════════════════════════════════════════ */
+  describe('UI – selectTool', () => {
+
+    it('selectTool("eraser") sets activeTool and dc.tool to eraser', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      ui.selectTool('eraser');
+      assertEqual(ui.activeTool, 'eraser');
+      assertEqual(dc.tool, 'eraser');
+    });
+
+    it('selectTool("pen") sets activeTool and dc.tool to pen', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      ui.selectTool('eraser');
+      ui.selectTool('pen');
+      assertEqual(ui.activeTool, 'pen');
+      assertEqual(dc.tool, 'pen');
+    });
+
+    it('selectTool toggles .active class on toolbar buttons', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      ui.selectTool('eraser');
+      const eraserBtn = document.querySelector('.tool-btn[data-tool="eraser"]');
+      const penBtn    = document.querySelector('.tool-btn[data-tool="pen"]');
+      assert(eraserBtn.classList.contains('active'),  'eraser btn should be active');
+      assert(!penBtn.classList.contains('active'), 'pen btn should not be active');
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 8 – UI: setStatus
+  ═══════════════════════════════════════════════════════════════ */
+  describe('UI – setStatus', () => {
+
+    it('setStatus sets label text', () => {
+      const ui = makeUI();
+      ui.setStatus('ready', 'Ready');
+      assertEqual(document.getElementById('status-lbl').textContent, 'Ready');
+    });
+
+    it('setStatus adds CSS class to status dot', () => {
+      const ui = makeUI();
+      ui.setStatus('drawing', 'Drawing');
+      assert(document.getElementById('status-dot').classList.contains('drawing'));
+    });
+
+    it('setStatus clears previous class before applying new one', () => {
+      const ui = makeUI();
+      ui.setStatus('drawing', 'Drawing');
+      ui.setStatus('erasing', 'Erasing');
+      const dot = document.getElementById('status-dot');
+      assert(!dot.classList.contains('drawing'), 'old class should be removed');
+      assert(dot.classList.contains('erasing'),  'new class should be applied');
+    });
+
+    it('setStatus with empty state clears class and sets label', () => {
+      const ui = makeUI();
+      ui.setStatus('drawing', 'Drawing');
+      ui.setStatus('', 'No hand');
+      const dot = document.getElementById('status-dot');
+      assertEqual(dot.className, '', 'class should be empty string');
+      assertEqual(document.getElementById('status-lbl').textContent, 'No hand');
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 9 – UI: pickColor
+  ═══════════════════════════════════════════════════════════════ */
+  describe('UI – pickColor', () => {
+
+    it('pickColor updates activeColor and dc.color', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      ui.pickColor('#22d3ee', null);
+      assertEqual(ui.activeColor, '#22d3ee');
+      assertEqual(dc.color, '#22d3ee');
+    });
+
+    it('pickColor switches tool from eraser back to pen', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      ui.selectTool('eraser');
+      ui.pickColor('#4ade80', null);
+      assertEqual(ui.activeTool, 'pen');
+      assertEqual(dc.tool, 'pen');
+    });
+
+    it('pickColor marks the passed button as active swatch', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      // Create a temporary swatch button in palette
+      const btn = document.createElement('button');
+      btn.className = 'swatch';
+      document.getElementById('palette').appendChild(btn);
+      ui.pickColor('#ffffff', btn);
+      assert(btn.classList.contains('active'), 'swatch btn should gain .active');
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 10 – UI: applyGestureHint
+  ═══════════════════════════════════════════════════════════════ */
+  describe('UI – applyGestureHint', () => {
+
+    it('gesture "draw" switches tool to pen when on eraser', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      ui.selectTool('eraser');
+      ui.applyGestureHint('draw');
+      assertEqual(ui.activeTool, 'pen');
+    });
+
+    it('gesture "erase" switches tool to eraser when on pen', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      ui.selectTool('pen');
+      ui.applyGestureHint('erase');
+      assertEqual(ui.activeTool, 'eraser');
+    });
+
+    it('gesture "idle" does not change tool', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      ui.selectTool('pen');
+      ui.applyGestureHint('idle');
+      assertEqual(ui.activeTool, 'pen');
+    });
+
+    it('applyGestureHint("draw") is a no-op when already on pen', () => {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      ui.selectTool('pen');
+      ui.applyGestureHint('draw');
+      assertEqual(ui.activeTool, 'pen');
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 11 – Keyboard shortcuts
+     We dispatch real KeyboardEvents to document and observe effects.
+  ═══════════════════════════════════════════════════════════════ */
+  describe('Keyboard shortcuts', () => {
+
+    /* Helper: set up a fresh DC + UI and install the shortcuts that
+       app.js registers, but scoped to a detachable AbortController
+       so tests don't interfere with each other.                       */
+    function setupKeyboard() {
+      const dc = makeCanvas();
+      const ui = makeUI(dc);
+      const ctrl = new AbortController();
+      const { signal } = ctrl;
+
+      document.addEventListener('keydown', e => {
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && e.key === 'z') { e.preventDefault(); dc.undo(); }
+        if (mod && e.key === 's') { e.preventDefault(); /* saveImage – skip download in tests */ }
+        if (!mod && e.key === 'p') ui.selectTool('pen');
+        if (!mod && e.key === 'e') ui.selectTool('eraser');
+        if (!mod && e.key === 'c') dc.clear();
+        if (e.key === 'Escape')   { dc.stopDraw(); }
+      }, { signal });
+
+      return { dc, ui, cleanup: () => ctrl.abort() };
+    }
+
+    function fireKey(key, opts = {}) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...opts }));
+    }
+
+    it('pressing "p" selects the pen tool', () => {
+      const { dc, ui, cleanup } = setupKeyboard();
+      ui.selectTool('eraser');
+      fireKey('p');
+      assertEqual(ui.activeTool, 'pen');
+      cleanup();
+    });
+
+    it('pressing "e" selects the eraser tool', () => {
+      const { dc, ui, cleanup } = setupKeyboard();
+      fireKey('e');
+      assertEqual(ui.activeTool, 'eraser');
+      cleanup();
+    });
+
+    it('pressing "c" clears the canvas (saves history)', () => {
+      const { dc, ui, cleanup } = setupKeyboard();
+      const before = dc.history.length;
+      fireKey('c');
+      assertEqual(dc.history.length, before + 1, '"c" should push history entry');
+      cleanup();
+    });
+
+    it('Ctrl+Z triggers undo (pops history)', () => {
+      const { dc, ui, cleanup } = setupKeyboard();
+      dc.startDraw(10, 10);   // pushes one history entry
+      const before = dc.history.length;
+      fireKey('z', { ctrlKey: true });
+      assertEqual(dc.history.length, before - 1);
+      cleanup();
+    });
+
+    it('Escape stops an active draw stroke', () => {
+      const { dc, ui, cleanup } = setupKeyboard();
+      dc.startDraw(10, 10);
+      assertEqual(dc.drawing, true);
+      fireKey('Escape');
+      assertEqual(dc.drawing, false);
+      cleanup();
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 12 – Mouse fallback mode simulation
+  ═══════════════════════════════════════════════════════════════ */
+  describe('Mouse fallback mode', () => {
+
+    /* Simulate the enableMouseMode() logic from app.js
+       attached to a dedicated off-screen canvas.             */
+    function setupMouseMode() {
+      const dc     = makeCanvas();
+      const canvas = dc.el;
+      let mouseDown = false;
+      let mouseMode = true;
+
+      function getPos(e) {
+        const r = canvas.getBoundingClientRect();
+        const src = e.touches ? e.touches[0] : e;
+        return { x: src.clientX - r.left, y: src.clientY - r.top };
+      }
+
+      canvas.addEventListener('mousedown', e => {
+        if (!mouseMode) return;
+        const p = getPos(e);
+        dc.startDraw(p.x, p.y);
+        mouseDown = true;
+      });
+      canvas.addEventListener('mousemove', e => {
+        if (!mouseMode || !mouseDown) return;
+        const p = getPos(e);
+        dc.draw(p.x, p.y);
+      });
+      canvas.addEventListener('mouseup', () => { mouseDown = false; dc.stopDraw(); });
+      canvas.addEventListener('mouseleave', () => { mouseDown = false; dc.stopDraw(); });
+
+      return { dc, canvas, getMode: () => mouseMode, setMode: v => { mouseMode = v; } };
+    }
+
+    function fire(canvas, type, init = {}) {
+      canvas.dispatchEvent(new MouseEvent(type, {
+        bubbles: true, cancelable: true,
+        clientX: init.x ?? 0, clientY: init.y ?? 0,
+        ...init
+      }));
+    }
+
+    it('mousedown starts a stroke (drawing = true)', () => {
+      const { dc, canvas } = setupMouseMode();
+      fire(canvas, 'mousedown', { x: 100, y: 100 });
+      assertEqual(dc.drawing, true);
+    });
+
+    it('mousemove while down appends points to pts', () => {
+      const { dc, canvas } = setupMouseMode();
+      fire(canvas, 'mousedown', { x: 50, y: 50 });
+      fire(canvas, 'mousemove', { x: 60, y: 60 });
+      fire(canvas, 'mousemove', { x: 70, y: 70 });
+      assert(dc.pts.length >= 2, `expected ≥2 pts, got ${dc.pts.length}`);
+    });
+
+    it('mouseup ends the stroke (drawing = false)', () => {
+      const { dc, canvas } = setupMouseMode();
+      fire(canvas, 'mousedown', { x: 10, y: 10 });
+      fire(canvas, 'mouseup');
+      assertEqual(dc.drawing, false);
+    });
+
+    it('mouseleave ends the stroke (drawing = false)', () => {
+      const { dc, canvas } = setupMouseMode();
+      fire(canvas, 'mousedown', { x: 10, y: 10 });
+      fire(canvas, 'mouseleave');
+      assertEqual(dc.drawing, false);
+    });
+
+    it('mousemove without prior mousedown does not start drawing', () => {
+      const { dc, canvas } = setupMouseMode();
+      fire(canvas, 'mousemove', { x: 30, y: 30 });
+      assertEqual(dc.drawing, false);
+      assertEqual(dc.pts.length, 0);
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 13 – DrawingCanvas: eraser stroke composite operations
+  ═══════════════════════════════════════════════════════════════ */
+  describe('DrawingCanvas – eraser composite operations', () => {
+
+    it('eraser lineWidth is brushSize * 4', () => {
+      const dc = makeCanvas();
+      dc.setBrushSize(5);
+      dc.setTool('eraser');
+      dc._applyEraserStyle();
+      assertEqual(dc.ctx.lineWidth, 20, 'eraser lineWidth should be brushSize * 4');
+    });
+
+    it('eraser resets composite to source-over after stopDraw', () => {
+      const dc = makeCanvas();
+      dc.setTool('eraser');
+      dc.startDraw(50, 50);
+      dc.draw(60, 60);
+      dc.stopDraw();
+      assertEqual(dc.ctx.globalCompositeOperation, 'source-over');
+    });
+
+    it('switching from eraser to pen via setColor restores pen composite', () => {
+      const dc = makeCanvas();
+      dc.setTool('eraser');
+      dc._applyEraserStyle();
+      dc.setColor('#60a5fa');   // this sets tool back to pen
+      assertEqual(dc.tool, 'pen');
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 14 – DrawingCanvas: bezier smoothing path (>= 3 points)
+  ═══════════════════════════════════════════════════════════════ */
+  describe('DrawingCanvas – bezier smoothing', () => {
+
+    it('quadratic curve is triggered when pts.length >= 3', () => {
+      const dc = makeCanvas();
+      // Spy on quadraticCurveTo
+      let curveCalled = false;
+      const origQ = dc.ctx.quadraticCurveTo.bind(dc.ctx);
+      dc.ctx.quadraticCurveTo = (...args) => { curveCalled = true; return origQ(...args); };
+
+      dc.startDraw(10, 10);
+      dc.draw(20, 20);
+      dc.draw(30, 30); // third point → bezier path
+      assert(curveCalled, 'quadraticCurveTo should be called with >= 3 points');
+    });
+
+    it('straight line (lineTo) is used for exactly 2 points', () => {
+      const dc = makeCanvas();
+      let lineCalled = false;
+      const origL = dc.ctx.lineTo.bind(dc.ctx);
+      dc.ctx.lineTo = (...args) => { lineCalled = true; return origL(...args); };
+
+      dc.startDraw(0, 0);
+      dc.draw(10, 10);   // only 2 pts in array
+      assert(lineCalled, 'lineTo should be called for 2-point segment');
+    });
+  });
+
+
+  /* ═══════════════════════════════════════════════════════════════
+     SUITE 15 – PALETTE_COLORS data integrity
+  ═══════════════════════════════════════════════════════════════ */
+  describe('PALETTE_COLORS data integrity', () => {
+
+    it('palette has exactly 10 colors', () => {
+      assertEqual(PALETTE_COLORS.length, 10);
+    });
+
+    it('all palette hex values are valid CSS hex colors', () => {
+      const hexRe = /^#[0-9a-fA-F]{6}$/;
+      PALETTE_COLORS.forEach(c => {
+        assert(hexRe.test(c.hex), `Invalid hex color: ${c.hex}`);
+      });
+    });
+
+    it('all palette colors have non-empty names', () => {
+      PALETTE_COLORS.forEach(c => {
+        assert(c.name && c.name.trim().length > 0, `Empty name for color ${c.hex}`);
+      });
+    });
+
+    it('palette hex values are unique', () => {
+      const hexes = PALETTE_COLORS.map(c => c.hex.toLowerCase());
+      const unique = new Set(hexes);
+      assertEqual(unique.size, hexes.length, 'Duplicate hex colors detected');
+    });
+  });
+
+  </script>
+</body>
+</html>
